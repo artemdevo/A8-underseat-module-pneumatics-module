@@ -97,7 +97,7 @@ struct BolsterStruct{
 };
 
 struct CompressorStruct{
-  uint8_t kickStartBegin; //a global variable used to indicate if compressor kick start (100% pwm) is on
+  uint8_t kickStartEnable = 1; //a global variable used to indicate if compressor kick start (100% pwm) is on. want it to be initialized to 1
   uint32_t kickStartTime; //timer for determining when kickstart should end
 };
 
@@ -172,26 +172,26 @@ void loop() {
     massage.firststate = 1; //if massage is off, the next time it turns on will be starting at the first state
   }
   if(lumbar.on){//if a new CAN message for lumbar is received, lumbar.on will be set to 1. otherwise, it is 0
-  lumbarAdjustfunction();
+  lumbarAdjustfunction();//note that CAN messages are being sent continuously while Seat Interface Module is in the lumbar state, the data bits just change if the d pad is pressed
   }
   else{
     lumbar.pressuresavetimerenable = 0;//reset both of these lumbar related timer enables in case they were set when lumbar was suddenly switched off
     bladderchange.exittimerenable = 0;
     for(int i = 0; i < 6; i++){
-      digitalWrite(lumbar.pins[i], LOW);
+      digitalWrite(lumbar.pins[i], LOW);//i am writing these low in case somehow they were high and the pneumatic state suddenly changed without writing them low. they would be stuck high
     }
   }
   if(bolster.on){
    bolsterfunction();
   }
   else{
-    for(int i = 0; i < 4; i++){
+    for(int i = 0; i < 4; i++){//i am writing these low in case somehow they were high and the pneumatic state suddenly changed without writing them low. they would be stuck high
       digitalWrite(bolster.pins[i], LOW);
     } 
   }
   if(!massage.on && !lumbar.on && !bolster.on){//if none are on, make sure that these two are written low
 
-    CompressorStop();//I think only putting this here should be enough to ensure compressor.kickStartBegin is 1; 
+    CompressorStop();//I think only putting this here should be enough to ensure compressor.kickStartEnable is 1; 
     //digitalWrite(COMP, LOW);
   }
   if(!massage.on && !bolster.on){//lumbar has no provisions to switch the normal vent, so make it only dependent on massage and bolster
@@ -205,9 +205,9 @@ void loop() {
 }
 
 void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so that the compressor will turn on regardless of pwm level note this only works on PWM pins
-  if(compressor.kickStartBegin){ //how will kickStartBegin be set back to 1 again?
+  if(compressor.kickStartEnable){ //how will kickStartEnable be set back to 1 again?
     compressor.kickStartTime = millis();//use this for the check later
-    compressor.kickStartBegin = 0;//turn off kick start begin, we now have the kick start time. how will this be returned to 1?
+    compressor.kickStartEnable = 0;//turn off kick start begin, we now have the kick start time. how will this be returned to 1?
   }
   if(millis() - compressor.kickStartTime < COMPRESSOR_KICK_START_TIME){
       analogWrite(COMP, 255);//currently in kick start, write to 100% PWM
@@ -219,9 +219,9 @@ void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so 
   
 }
 
-void CompressorStop(){//a tiny function just to set kickStartBegin back to 1, meaning the compressor must be kickstarted again. used in "CompressorRun()"
+void CompressorStop(){//a tiny function just to set kickStartEnable back to 1, meaning the compressor must be kickstarted again. used in "CompressorRun()"
   digitalWrite(COMP, LOW);
-  compressor.kickStartBegin = 1;
+  compressor.kickStartEnable = 1;
 }
 
 void ReceivingBusMessagesAndDoingStateAssignments(){//this function encompasses the process of receiving CANbus messages from the lower seat interface
@@ -381,7 +381,8 @@ void lumbarAdjustfunction(){
     /////////////////////////////////////END OF IF THE PRESSURE IN THE BLADDER WE ARE CHANGING TO IS TOO LOW////////////////////////////////////////////////
 
     if(observedpressure - lumbar.desiredpressure >= 20){//if the reservoir pressure is more than 20 over desired in the bladder, turn comp off. changed this from 0                                          
-      digitalWrite(COMP, LOW);
+      CompressorStop();
+      //digitalWrite(COMP, LOW);
     }
     else if(observedpressure - lumbar.desiredpressure <= -50){//if the reservoir pressure is more than 50 less than desired in the bladder, turn comp on. changed from 30                            
       digitalWrite(COMP, HIGH);
@@ -409,7 +410,8 @@ void lumbarAdjustfunction(){
   if(!lumbar.bladderchange){//if we aren't doing a bladder change and lumbar is on, it must be a pressure change in the same bladder
     bladderchange.exittimerenable = 0; //reset the bladder change exit timer enable value, in case it was already set when a sudden pressure change interrupted it and it never set back to 0
     if(observedpressure > 730 || !dpad.forward){
-      digitalWrite(COMP, LOW);//turn compressor off if measured pressure exceeds 730 or if we are pressing backward on the dpad
+      CompressorStop();
+      //digitalWrite(COMP, LOW);//turn compressor off if measured pressure exceeds 730 or if we are pressing backward on the dpad
     }
     else if(dpad.forward && observedpressure < 700){//if the forward button is being pressed and the pressure in the bladder is less than 700
       digitalWrite(COMP, HIGH);//turn the compressor on to inflate the desired bladder and raise the pressure
@@ -649,7 +651,8 @@ void bolsterfunction(){
       
     }
     else if(observedpressure > 730){//if we go over 730, write the compressor low
-      digitalWrite(COMP, LOW);
+      //digitalWrite(COMP, LOW);
+      CompressorStop();
     }   
   }
   else if(dpad.down){//this means cushiondown. write stuff to drop the cushion bolster pressure
@@ -657,7 +660,8 @@ void bolsterfunction(){
     digitalWrite(RIGHT_CUSHION_BOLSTER, HIGH);
     digitalWrite(LEFT_BACKREST_BOLSTER, LOW);
     digitalWrite(RIGHT_BACKREST_BOLSTER, LOW);
-    digitalWrite(COMP, LOW);
+    //digitalWrite(COMP, LOW);
+    CompressorStop();
     digitalWrite(VENT, HIGH);
   }
   if(dpad.forward){//this means backrestup  
@@ -672,7 +676,8 @@ void bolsterfunction(){
       
     }
     else if(observedpressure > 730){//if the pressure goes above 730, write the compressor low, hit maximum pressure
-      digitalWrite(COMP, LOW);
+      //digitalWrite(COMP, LOW);
+      CompressorStop();
     }
   }
   else if(dpad.backward){//this means backrestdown
@@ -680,7 +685,8 @@ void bolsterfunction(){
     digitalWrite(RIGHT_CUSHION_BOLSTER, LOW);
     digitalWrite(LEFT_BACKREST_BOLSTER, HIGH);
     digitalWrite(RIGHT_BACKREST_BOLSTER, HIGH);
-    digitalWrite(COMP, LOW);
+    //digitalWrite(COMP, LOW);
+    CompressorStop();
     digitalWrite(VENT, HIGH);
   }
   if(!dpad.up && !dpad.down && !dpad.forward && !dpad.backward){
@@ -688,7 +694,8 @@ void bolsterfunction(){
     digitalWrite(RIGHT_CUSHION_BOLSTER, LOW);
     digitalWrite(LEFT_BACKREST_BOLSTER, LOW);
     digitalWrite(RIGHT_BACKREST_BOLSTER, LOW);
-    digitalWrite(COMP, LOW);
+    //digitalWrite(COMP, LOW);
+    CompressorStop();
     digitalWrite(VENT, LOW);
   }
 }
