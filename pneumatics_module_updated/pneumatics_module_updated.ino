@@ -4,6 +4,7 @@
 #include <EEPROM.h>
 
 #define COMP 10
+const uint16_t COMPRESSOR_KICK_START_TIME = 500; //this is the timer that the compressor is always run at 100% when first starting
 #define VENT 23
 #define PRES A2
 #define CAN0_INT 41 //pin 41 is the receive interrupt pin for the CAN module
@@ -95,6 +96,11 @@ struct BolsterStruct{
   byte pins[4] = {29, 31, 25, 27};
 };
 
+struct CompressorStruct{
+  uint8_t kickStartBegin; //a global variable used to indicate if compressor kick start (100% pwm) is on
+  uint32_t kickStartTime; //timer for determining when kickstart should end
+};
+
 int observedpressure;//variable to store pressure reads
 
 long unsigned int rxId;//3 variables for the CAN read. just leaving them like they are in the example
@@ -112,6 +118,7 @@ DPadStruct dpad;
 MassageStruct massage;
 SavedMassageValues savedmassagevalues;
 BolsterStruct bolster;
+CompressorStruct compressor;
 
 MCP_CAN CAN0(53);//initialize the CAN module, default SPI CS on the arduino mega is pin 53
 
@@ -183,7 +190,9 @@ void loop() {
     } 
   }
   if(!massage.on && !lumbar.on && !bolster.on){//if none are on, make sure that these two are written low
-    digitalWrite(COMP, LOW);
+
+    CompressorStop();//I think only putting this here should be enough to ensure compressor.kickStartBegin is 1; 
+    //digitalWrite(COMP, LOW);
   }
   if(!massage.on && !bolster.on){//lumbar has no provisions to switch the normal vent, so make it only dependent on massage and bolster
     digitalWrite(VENT, LOW);
@@ -193,6 +202,26 @@ void loop() {
     digitalWrite(VENT, HIGH);
   }
 
+}
+
+void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so that the compressor will turn on regardless of pwm level note this only works on PWM pins
+  if(compressor.kickStartBegin){ //how will kickStartBegin be set back to 1 again?
+    compressor.kickStartTime = millis();//use this for the check later
+    compressor.kickStartBegin = 0;//turn off kick start begin, we now have the kick start time. how will this be returned to 1?
+  }
+  if(millis() - compressor.kickStartTime < COMPRESSOR_KICK_START_TIME){
+      analogWrite(COMP, 255);//currently in kick start, write to 100% PWM
+  }
+  else{
+    analogWrite(COMP, pwmLevel);//kick start is over, use the desired PWM value
+  
+  }
+  
+}
+
+void CompressorStop(){//a tiny function just to set kickStartBegin back to 1, meaning the compressor must be kickstarted again. used in "CompressorRun()"
+  digitalWrite(COMP, LOW);
+  compressor.kickStartBegin = 1;
 }
 
 void ReceivingBusMessagesAndDoingStateAssignments(){//this function encompasses the process of receiving CANbus messages from the lower seat interface
@@ -557,15 +586,18 @@ void massagefunction(){
   
   switch(massage.intensity){
     case 1:{
-      analogWrite(COMP, MASSAGE_LOW_INTENSITY);
+      //analogWrite(COMP, MASSAGE_LOW_INTENSITY);
+      CompressorRun(MASSAGE_LOW_INTENSITY);//function adds a hard start so that compressor begins
     }
     break;
     case 2:{
-      analogWrite(COMP, MASSAGE_MED_INTENSITY);
+      //analogWrite(COMP, MASSAGE_MED_INTENSITY);
+      CompressorRun(MASSAGE_MED_INTENSITY);
     }
     break;
     case 3:{
-      analogWrite(COMP, MASSAGE_HIGH_INTENSITY);
+      //analogWrite(COMP, MASSAGE_HIGH_INTENSITY);
+      CompressorRun(MASSAGE_HIGH_INTENSITY);
     }
     break;
   }
