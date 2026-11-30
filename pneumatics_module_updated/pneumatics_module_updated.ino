@@ -4,7 +4,7 @@
 #include <EEPROM.h>
 
 #define COMP 10
-const uint16_t COMPRESSOR_KICK_START_TIME = 500; //this is the timer that the compressor is always run at 100% when first starting
+const uint16_t COMPRESSOR_KICK_START_TIME = 250; //this is the timer that the compressor is always run at 100% when first starting
 #define VENT 23
 #define PRES A2
 #define CAN0_INT 41 //pin 41 is the receive interrupt pin for the CAN module
@@ -31,8 +31,8 @@ const uint16_t COMPRESSOR_KICK_START_TIME = 500; //this is the timer that the co
 #define LOWERMOST_RIGHT_BLD 24
 const uint16_t MASSAGE_DELAY = 2200;   
 const uint8_t MASSAGE_LOW_INTENSITY = 70;//27% PWM, trying to create 3 fully "defined" states based on motor operation
-const uint8_t MASSAGE_MED_INTENSITY = 200;//75% PWM
-const uint8_t MASSAGE_HIGH_INTENSITY = 255;//100% PWM
+const uint8_t MASSAGE_MED_INTENSITY = 150;//75% PWM
+const uint8_t MASSAGE_HIGH_INTENSITY = 230;//100% PWM
 //////~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 //////~~~~~~~~~~~~~~~~~~~~~~~~~~~DEFINES FOR BOLSTERS~~~~~~~~~~~~~~~~~
@@ -208,10 +208,11 @@ void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so 
   if(compressor.kickStartEnable){ //how will kickStartEnable be set back to 1 again?
     compressor.kickStartTime = millis();//use this for the check later
     compressor.kickStartEnable = 0;//turn off kick start begin, we now have the kick start time. how will this be returned to 1?
+    //Serial.println("kickstart set!");
   }
   if(millis() - compressor.kickStartTime < COMPRESSOR_KICK_START_TIME){
       analogWrite(COMP, 255);//currently in kick start, write to 100% PWM
-      Serial.println("kick start active");//for debug, to see that kick start is actively being commanded
+      //Serial.println("kick start active");//for debug, to see that kick start is actively being commanded
   }
   else{
     analogWrite(COMP, pwmLevel);//kick start is over, use the desired PWM value
@@ -588,17 +589,18 @@ void massagefunction(){
   //digitalWrite(COMP, HIGH); //turning comp on all the time when massage is on; NOTE:THIS IS FROM OLD CODE
   
   switch(massage.intensity){
-    case 1:{
+    case 0:{
       //analogWrite(COMP, MASSAGE_LOW_INTENSITY);
       CompressorRun(MASSAGE_LOW_INTENSITY);//function adds a hard start so that compressor begins
+      //Serial.println("massage low intensity is running!");
     }
     break;
-    case 2:{
+    case 1:{
       //analogWrite(COMP, MASSAGE_MED_INTENSITY);
       CompressorRun(MASSAGE_MED_INTENSITY);
     }
     break;
-    case 3:{
+    case 2:{
       //analogWrite(COMP, MASSAGE_HIGH_INTENSITY);
       CompressorRun(MASSAGE_HIGH_INTENSITY);
     }
