@@ -211,6 +211,7 @@ void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so 
   }
   if(millis() - compressor.kickStartTime < COMPRESSOR_KICK_START_TIME){
       analogWrite(COMP, 255);//currently in kick start, write to 100% PWM
+      Serial.println("kick start active");//for debug, to see that kick start is actively being commanded
   }
   else{
     analogWrite(COMP, pwmLevel);//kick start is over, use the desired PWM value
