@@ -205,6 +205,7 @@ void loop() {
 }
 
 void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so that the compressor will turn on regardless of pwm level note this only works on PWM pins
+  /*
   if(compressor.kickStartEnable){ //how will kickStartEnable be set back to 1 again?
     compressor.kickStartTime = millis();//use this for the check later
     compressor.kickStartEnable = 0;//turn off kick start begin, we now have the kick start time. how will this be returned to 1?
@@ -218,6 +219,8 @@ void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so 
     analogWrite(COMP, pwmLevel);//kick start is over, use the desired PWM value
   
   }
+  */
+  analogWrite(COMP, pwmLevel);//this is here just for testing if we in fact do not need kickstart.
   
 }
 
