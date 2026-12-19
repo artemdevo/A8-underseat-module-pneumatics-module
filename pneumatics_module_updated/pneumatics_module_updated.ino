@@ -3,6 +3,7 @@
 #include <mcp_can.h>//https://github.com/coryjfowler/MCP_CAN_lib version 1.5.1
 #include <EEPROM.h>
 
+
 #define COMP 10
 //const uint16_t COMPRESSOR_KICK_START_TIME = 250; //this is the timer that the compressor is always run at 100% when first starting
 #define VENT 23
@@ -16,6 +17,12 @@
 #define HIGH_LUMBAR_VNT 20
 #define MID_LUMBAR_VNT 46
 #define LOW_LUMBAR_VNT 42
+#define POWER_ON_LUMBAR_ADJUSTMENT_DELAY 12000 //12 seconds after power on to wait before doing initial lumbar adjustment
+#define LUMBAR_ADJUST_PWM_FINE 128 //50% pwm level for the compressor when making small adjustments to raise lumbar pressure
+#define LUMBAR_ADJUST_PWM_COARSE 255 //100% pwm level for compressor when making large adjustments to raise lumbar pressure
+const uint8_t LOWER_LUMBAR = 0;
+const uint8_t MIDDLE_LUMBAR = 1;
+const uint8_t UPPER_LUMBAR = 2;
 /////~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~DEFINES FOR MASSAGE~~~~~~~~~~~~~~~~~~~~`
@@ -42,6 +49,14 @@ const uint8_t MASSAGE_HIGH_INTENSITY = 230;//100% PWM
 #define RIGHT_BACKREST_BOLSTER 27
 //////////~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+
+////////~~~~~~~DEFINES FOR EEPROM BYTES~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#define LOWER_LUMBAR_PRESSURE_BYTE 0
+#define UPPER_LUMBAR_PRESSURE_BYTE 1
+#define LUMBAR_POSITION_BYTE 2
+
+
+/////~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 struct SavedLumbarValues {
   byte byte0;
   byte byte1;
@@ -51,8 +66,8 @@ struct SavedLumbarValues {
 
 struct LumbarStruct {
   byte on; //on or off. identifies that it is in the lumbar mode
-  int desiredpressure; //the value received in the CAN message
-  byte desiredposition; //the value received in the CAN message
+  int desiredpressure; //the working value of lumbar bladder pressure
+  byte desiredposition; //the working value for the specific chose lumbar airbag
   byte bladderchange;
   byte pressuresavetimerenable;//enable to start the timer to save and exit once dpad forward or backward is no longer being held in a lumbar bladder pressure change scenario. 
   unsigned long pressuresavestarttime;
@@ -138,10 +153,10 @@ void setup() {
   CAN0.setMode(MCP_NORMAL);//other function for initializing the CAN module
   pinMode(CAN0_INT, INPUT);//set the CAN receive interrupt pin as an input
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~LUMBAR STUFF~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  savedlumbarvalues.byte0= EEPROM.read(0);//get the saved lumbar values from eeprom on startup
-  savedlumbarvalues.byte1 = EEPROM.read(1);
-  savedlumbarvalues.pressure = (savedlumbarvalues.byte1 << 8) | savedlumbarvalues.byte0;//pressure is an int, so it requires bitwise operations to be formed from 2 bytes
-  savedlumbarvalues.position = EEPROM.read(2);
+  savedlumbarvalues.byte0= EEPROM.read(LOWER_LUMBAR_PRESSURE_BYTE);//get the saved lumbar values from eeprom on startup
+  savedlumbarvalues.byte1 = EEPROM.read(UPPER_LUMBAR_PRESSURE_BYTE);
+  savedlumbarvalues.pressure = (savedlumbarvalues.byte1 << 8) | savedlumbarvalues.byte0;//pressure is an int, so it requires bitwise operations to be formed from 2 bytes. stored little endian (idk why little endian)
+  savedlumbarvalues.position = EEPROM.read(LUMBAR_POSITION_BYTE);//either 0, 1, or 2 for the different lumbar bladders
 
   if(savedlumbarvalues.pressure < 0 || savedlumbarvalues.pressure > 750 || savedlumbarvalues.position > 2){//if the read pressure value is -1 (indicating a value of 0xffff in these two bytes, for EEPROM with no writes, set it to 0)
                             //NOTE: this only works for atmega based MCUs that use 2 byte ints. also using >750 value if it somehow becomes corrupted and is bigger than this. chnaged from 730
@@ -151,8 +166,14 @@ void setup() {
       savedlumbarvalues.position = 0;
     }
   }
-  lumbar.desiredpressure = savedlumbarvalues.pressure; //set a value for the desired lumbar pressure. this will be used in the lumbar function if a bladder change up or down is made
+  lumbar.desiredpressure = savedlumbarvalues.pressure; //set a value for the desired lumbar pressure. this will be used in the lumbar function if a bladder change up or down is made to inflate to the desired pressure
   lumbar.desiredposition = savedlumbarvalues.position;//set a value for the current lumbar position. this tells us which bladder (of the 3), is currently inflated, which is needed
+
+  delay(POWER_ON_LUMBAR_ADJUSTMENT_DELAY); //no other better way to do this, must have time before executing the startup lumber adjust function because the seat will lose power 
+
+  LumbarAirbagReadjustment(lumbar.desiredpressure, lumbar.desiredposition);//do the initial lumbar adjustment with the saved lumbar position and pressure
+
+
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 }
 void loop() {
@@ -205,34 +226,117 @@ void loop() {
 }
 
 
-//void CompressorRun(uint8_t pwmLevel){//a function to add a hard start delay, so that the compressor will turn on regardless of pwm level note this only works on PWM pins
-  /*
-  if(compressor.kickStartEnable){ //how will kickStartEnable be set back to 1 again?
-    compressor.kickStartTime = millis();//use this for the check later
-    compressor.kickStartEnable = 0;//turn off kick start begin, we now have the kick start time. how will this be returned to 1?
-    //Serial.println("kickstart set!");
-  }
-  if(millis() - compressor.kickStartTime < COMPRESSOR_KICK_START_TIME){
-      analogWrite(COMP, 255);//currently in kick start, write to 100% PWM
-      //Serial.println("kick start active");//for debug, to see that kick start is actively being commanded
-  }
-  else{
-    analogWrite(COMP, pwmLevel);//kick start is over, use the desired PWM value
-  
-  }
-  */
-  //analogWrite(COMP, pwmLevel);//this is here just for testing if we in fact do not need kickstart.
-  
-//}
+void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumbarPosition){//this function is being made because it was found that the pressure inside 
+  //the lumbar airbag/bladder significantly changes as the outside air temp changes. function will open vents for the unchosen bladders, open the pressure connection 
+  //to the chosen bladder. will then wait for pressure to settle (how many ms? probably like 200? 500?), then will take pressure reading. if pressure is outside of a specific range (must choose),
+  //either inflate or deflate to bring it into range. once pressure is in range, wait some more time for pressure to stabilize (500 ms?), if at any point during the wait the pressure goes outside of range,
+  //readjust to hit the range. once 500 ms do pass in the desired range, close pressure connection to bladder, close the vents for the others, exit function. Also have a timer running so that if this function
+  //somehow gets stuck executing for more than 12? seconds, it will exit. This function also needs to run every 30 minutes if HVAC is on (because the heat/cooling affect lumbar pressure).
+
+  const uint32_t LUMBAR_ADJUSTMENT_TIMEOUT = 10000; //this is a define that specifies when the lumbar adjustment must exit, in case this maximum time was reached WILL PROBABLY REDUCE THIS
+  const uint32_t PRESSURE_STABILIZATION_WAIT_TIME = 500; //wait 500 ms when opening lumbar bladder before reading pressure
+  const uint16_t ACCEPTABLE_PRESSURE_MARGIN = 40; //this is the margin above and below the desired lumbar pressure to determine what to act upon (either vent or inflate)
+  const uint32_t READJUSTMENT_EXIT_TIMER_WAIT_TIME = 1000;
+
+  uint32_t lumbarReadjustmentStartTime = millis();//getting an initial system time before entering the while loop below. while loop must break before the timeout otherwise will exit.
+  uint8_t readjustmentTimerStartEnabled = 0;//used to start the exit timer, once the system state is in the 
+  uint32_t readjustmentExitTimer = 0;//timer that is begun once we are within the acceptable pressure margin. if the pressure moves outside the margin, the timer will have to restart
+
+  ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  for (int i = 0; i <22; i++){//increment through all of the pins (except the analog input and CAN receive interrupt pin) to set them to off (don't know what might have been on) (everything is active high)
+    digitalWrite(pins[i], LOW);
+  } 
+  while(millis()- lumbarReadjustmentStartTime < LUMBAR_ADJUSTMENT_TIMEOUT){//while less time has passed than the timeout. if the timeout is greater, exit the loop
+
+    int16_t observedPressure = analogRead(PRES); //get a local pressure value that runs every loop
+    
+    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    switch(desiredLumbarPosition){//firstly, set the correct bladders to be vented using their specific vent and the correct one to be switched on based on the desired position
+      case LOWER_LUMBAR:{//if the desired position is 0, the bottom lumbar bladder is switched on, others vented
+        digitalWrite(LOW_LUMBAR_BLD, HIGH);
+        //digitalWrite(MID_LUMBAR_BLD, LOW);
+        //digitalWrite(HIGH_LUMBAR_BLD, LOW);
+        digitalWrite(MID_LUMBAR_VNT, HIGH);
+        digitalWrite(HIGH_LUMBAR_VNT, HIGH);
+      }
+      break;
+      case MIDDLE_LUMBAR:{//if the desired position is 1, the middle lumbar bladder is switched on, others vented
+        //digitalWrite(LOW_LUMBAR_BLD, LOW);
+        digitalWrite(MID_LUMBAR_BLD, HIGH);
+        //digitalWrite(HIGH_LUMBAR_BLD, LOW);
+        digitalWrite(HIGH_LUMBAR_VNT, HIGH);
+        digitalWrite(LOW_LUMBAR_VNT, HIGH);
+      }
+      break;
+      case UPPER_LUMBAR:{//if the desired position is 2, the top lumbar bladder is switched on, others vented
+        //digitalWrite(LOW_LUMBAR_BLD, LOW);
+        //digitalWrite(MID_LUMBAR_BLD, LOW);
+        digitalWrite(HIGH_LUMBAR_BLD, HIGH);
+        digitalWrite(LOW_LUMBAR_VNT, HIGH);
+        digitalWrite(MID_LUMBAR_VNT, HIGH);
+      }
+      break;
+    }
+    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
+    ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~EVALUATING THE LUMBAR BLADDER PRESSURE AND RAISING OR LOWERING IT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    if(millis() - lumbarReadjustmentStartTime > PRESSURE_STABILIZATION_WAIT_TIME){//if the amount of stabilization time desired before acting upon measured lumbar pressure is met
+      if( desiredLumbarPressure- observedPressure  > ACCEPTABLE_PRESSURE_MARGIN){//pressure too low
+       
+        analogWrite(COMP, LUMBAR_ADJUST_PWM_FINE);//will add a different if statement potentially for PWM_COARSE adjustment if needed
+        readjustmentTimerStartEnabled = 0;//set enable to 0 so that the timer will restart/start if the else statement it is in becomes true again
+      }
 
-/*
-void CompressorStop(){//a tiny function just to set kickStartEnable back to 1, meaning the compressor must be kickstarted again. used in "CompressorRun()"
-  digitalWrite(COMP, LOW);
-  compressor.kickStartEnable = 1;
+      else if(observedPressure - desiredLumbarPressure > ACCEPTABLE_PRESSURE_MARGIN){//if the lumbar pressure too high
+        switch(desiredLumbarPosition){//select the vent we want to open based on the desiredLumbarPosition variable
+          case LOWER_LUMBAR:{//if the selected lumbar is the lower one, it is vented
+            digitalWrite(LOW_LUMBAR_VNT, HIGH);//vent lower lumbar
+          }
+          break;
+          case MIDDLE_LUMBAR:{//if the selected lumbar is the middle one, it is vented
+            digitalWrite(MID_LUMBAR_VNT, HIGH);
+          }
+          break;
+          case UPPER_LUMBAR:{//if the selected lumbar is the upper one, it is vented
+            digitalWrite(HIGH_LUMBAR_VNT, HIGH);
+          }
+          break;
+        }
+        readjustmentTimerStartEnabled = 0;//set enable to 0 so that the timer will restart/start if the else statement it is in becomes true again
+      }
+      else{//if the pressure is within the upper and lower margin values, this is true. keep the bladder solenoid open to monitor pressure in it but turn the others off
+        //just writing everything that might have turned on above to low, ensuring all are shut off
+        digitalWrite(COMP, LOW);
+        digitalWrite(LOW_LUMBAR_VNT, LOW);
+        digitalWrite(MID_LUMBAR_VNT, LOW);
+        digitalWrite(HIGH_LUMBAR_VNT, LOW);
+
+        
+        if(!readjustmentTimerStartEnabled){//if the enable hasn't been set yet, so that the timer doesn't get updated repeatedly
+          readjustmentExitTimer = millis(); //get a value for the readjustment timer
+          readjustmentTimerStartEnabled = 1; //set to 1 so that the timer will not begin again unless one of the other conditional statements become true 
+        }
+      }
+    }
+    ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF EVALUATING THE LUMBAR BLADDER PRESSURE AND RAISING OR LOWERING IT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~CHECKING IF WE HAVE BEEN IN THE ACCEPTABLE PRESSURE MARGIN FOR A LONG ENOUGH TIME~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    if(millis()- readjustmentTimerStartEnabled > LUMBAR_ADJUSTMENT_TIMEOUT && readjustmentTimerStartEnabled){//this will only eval true if the enabled has been set by being in the acceptable pressure else
+      //statement above and the else statement has been true for at least the length of the adjustment timeout. any time the function returns to either of the higher or lower pressure cases, the 
+      //enable is reset and must be set again by re
+      break;//exit the while loop
+    }
+    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF CHECKING IF WE HAVE BEEN IN THE ACCEPTABLE PRESSURE MARGIN FOR A LONG ENOUGH TIME~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  }
+  for (int i = 0; i <22; i++){//increment through all of the pins (except the analog input and CAN receive interrupt pin) to set them to off. this must run in case the while loop exited
+    //due to reaching the max time
+    digitalWrite(pins[i], LOW);
+  } 
+
 }
-*/
+
 void ReceivingBusMessagesAndDoingStateAssignments(){//this function encompasses the process of receiving CANbus messages from the lower seat interface
   //module and assigning function states based on this
   //////////////////////////////////////////////////////CHECKING FOR AND READING CANBUS MESSAGES//////////////////////////////////////////////////////
