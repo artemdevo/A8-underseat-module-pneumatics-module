@@ -17,7 +17,7 @@
 #define HIGH_LUMBAR_VNT 20
 #define MID_LUMBAR_VNT 46
 #define LOW_LUMBAR_VNT 42
-#define POWER_ON_LUMBAR_ADJUSTMENT_DELAY 12000 //12 seconds after power on to wait before doing initial lumbar adjustment
+#define POWER_ON_LUMBAR_ADJUSTMENT_DELAY 10000 //10 seconds after power on to wait before doing initial lumbar adjustment
 #define LUMBAR_ADJUST_PWM_FINE 128 //50% pwm level for the compressor when making small adjustments to raise lumbar pressure
 #define LUMBAR_ADJUST_PWM_COARSE 255 //100% pwm level for compressor when making large adjustments to raise lumbar pressure
 const uint8_t LOWER_LUMBAR = 0;
@@ -259,43 +259,45 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
   Serial.println(desiredLumbarPosition);
 
   Serial.println("Adjusting lumbar now!...");
+  //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  switch(desiredLumbarPosition){//firstly, set the correct bladders to be vented using their specific vent and the correct one to be switched on based on the desired position
+    case LOWER_LUMBAR:{//if the desired position is 0, the bottom lumbar bladder is switched on, others vented
+      digitalWrite(LOW_LUMBAR_BLD, HIGH);
+      
+      digitalWrite(MID_LUMBAR_VNT, HIGH);
+      digitalWrite(HIGH_LUMBAR_VNT, HIGH);
+    }
+    break;
+    case MIDDLE_LUMBAR:{//if the desired position is 1, the middle lumbar bladder is switched on, others vented
+      
+      digitalWrite(MID_LUMBAR_BLD, HIGH);
+      
+      digitalWrite(HIGH_LUMBAR_VNT, HIGH);//maybe comment these high writes out, for debug
+      digitalWrite(LOW_LUMBAR_VNT, HIGH);
+    }
+    break;
+    case UPPER_LUMBAR:{//if the desired position is 2, the top lumbar bladder is switched on, others vented
+      
+      digitalWrite(HIGH_LUMBAR_BLD, HIGH);
+      digitalWrite(LOW_LUMBAR_VNT, HIGH);
+      digitalWrite(MID_LUMBAR_VNT, HIGH);
+    }
+    break;
+  }
+    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   while(millis()- lumbarReadjustmentStartTime < LUMBAR_ADJUSTMENT_TIMEOUT){//while less time has passed than the timeout. if the timeout is greater, exit the loop
 
     int16_t observedPressure = analogRead(PRES); //get a local pressure value that runs every loop
-    
-    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    switch(desiredLumbarPosition){//firstly, set the correct bladders to be vented using their specific vent and the correct one to be switched on based on the desired position
-      case LOWER_LUMBAR:{//if the desired position is 0, the bottom lumbar bladder is switched on, others vented
-        digitalWrite(LOW_LUMBAR_BLD, HIGH);
-        
-        digitalWrite(MID_LUMBAR_VNT, HIGH);
-        digitalWrite(HIGH_LUMBAR_VNT, HIGH);
-      }
-      break;
-      case MIDDLE_LUMBAR:{//if the desired position is 1, the middle lumbar bladder is switched on, others vented
-       
-        digitalWrite(MID_LUMBAR_BLD, HIGH);
-       
-        digitalWrite(HIGH_LUMBAR_VNT, HIGH);
-        digitalWrite(LOW_LUMBAR_VNT, HIGH);
-      }
-      break;
-      case UPPER_LUMBAR:{//if the desired position is 2, the top lumbar bladder is switched on, others vented
-        
-        digitalWrite(HIGH_LUMBAR_BLD, HIGH);
-        digitalWrite(LOW_LUMBAR_VNT, HIGH);
-        digitalWrite(MID_LUMBAR_VNT, HIGH);
-      }
-      break;
-    }
-    //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~EVALUATING THE LUMBAR BLADDER PRESSURE AND RAISING OR LOWERING IT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     //if(millis() - lumbarReadjustmentStartTime > PRESSURE_STABILIZATION_WAIT_TIME){//if the amount of stabilization time desired before acting upon measured lumbar pressure is met
       
       //NOTE: since there must be a delay in the bladder write statements above and the pressure stabilization wait time expiring, we will have a good value for observedPressure since that part will have looped
       //after the digitalWrites were done, but this part had not run yet
+    Serial.print("observed pressure minus desired lumbar pressure is ");
+    Serial.println(observedPressure-desiredLumbarPressure);
+
     if( desiredLumbarPressure- observedPressure  > ACCEPTABLE_PRESSURE_MARGIN){//pressure too low
 
       Serial.println("pressure too low");
@@ -340,6 +342,7 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
     }
     else{//if the pressure is within the upper and lower margin values, this is true. keep the bladder solenoid open to monitor pressure in it but turn the others off
       //just writing everything that might have turned on above to low, ensuring all are shut off
+      Serial.println("Pressure ok!");
       digitalWrite(COMP, LOW);
       switch(desiredLumbarPosition){//switch case to write the vent for the chosen lumbar bladder low. can't just write all low because we want to leave the unused
         //bladder vents open
