@@ -1,0 +1,37 @@
+15:51:42.251 -> Pressure ok!
+15:51:42.251 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.251 -> Pressure ok!
+15:51:42.251 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.284 -> Pressure ok!
+15:51:42.284 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.284 -> Pressure ok!
+15:51:42.284 -> observed pressure minus desired lumbar pressure is -61
+15:51:42.284 -> pressure too low
+15:51:42.284 -> observed pressure minus desired lumbar pressure is -47
+15:51:42.284 -> Pressure ok!
+15:51:42.284 -> Pressure in margin of limits. Readjustment exit timer started
+15:51:42.284 -> 175
+15:51:42.284 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.284 -> Pressure ok!
+15:51:42.284 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.312 -> Pressure ok!
+15:51:42.312 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.312 -> Pressure ok!
+15:51:42.312 -> observed pressure minus desired lumbar pressure is -49
+15:51:42.312 -> Pressure ok!
+15:51:42.312 -> observed pressure minus desired lumbar pressure is -48
+15:51:42.312 -> Pressure ok!
+15:51:42.312 -> observed pressure minus desired lumbar pressure is -48
+15:51:42.312 -> Pressure ok!
+15:51:42.312 -> observed pressure minus desired lumbar pressure is -47
+15:51:42.345 -> Pressure ok!
+15:51:42.345 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.345 -> Pressure ok!
+15:51:42.345 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.345 -> Pressure ok!
+15:51:42.345 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.345 -> Pressure ok!
+15:51:42.345 -> observed pressure minus desired lumbar pressure is -50
+15:51:42.345 -> Pressure ok!
+15:51:42.345 -> observed pressure minus desired lumbar pressure is -48
+15:51:42.345 -> Pressure ok!
