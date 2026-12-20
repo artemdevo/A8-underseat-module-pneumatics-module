@@ -297,7 +297,8 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
       //NOTE: since there must be a delay in the bladder write statements above and the pressure stabilization wait time expiring, we will have a good value for observedPressure since that part will have looped
       //after the digitalWrites were done, but this part had not run yet
     if( desiredLumbarPressure- observedPressure  > ACCEPTABLE_PRESSURE_MARGIN){//pressure too low
-      
+
+      Serial.println("pressure too low");
       analogWrite(COMP, LUMBAR_ADJUST_PWM_FINE);//will add a different if statement potentially for PWM_COARSE adjustment if needed
 
       switch(desiredLumbarPosition){//switch case to write the vent for the chosen lumbar bladder low in case we overshot from the too high pressure condition
@@ -319,6 +320,7 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
     
     }
     else if(observedPressure - desiredLumbarPressure > ACCEPTABLE_PRESSURE_MARGIN){//if the lumbar pressure too high
+      Serial.println("pressure too high");
       digitalWrite(COMP, LOW); //make sure compressor is off
       switch(desiredLumbarPosition){//select the vent we want to open based on the desiredLumbarPosition variable
         case LOWER_LUMBAR:{//if the selected lumbar is the lower one, it is vented
@@ -359,6 +361,7 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
         readjustmentExitTimer = millis(); //get a value for the readjustment timer
         readjustmentExitTimerEnabled = 1; //set to 1 so that the timer will not begin again unless one of the other conditional statements become true 
         Serial.println("Pressure in margin of limits. Readjustment exit timer started");
+        Serial.println(observedPressure);
       }
     }
     //}
@@ -368,7 +371,9 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
     if((millis()- readjustmentExitTimer > READJUSTMENT_EXIT_TIMER_WAIT_TIME) && readjustmentExitTimerEnabled){//this will only eval true if the enabled has been set by being in the acceptable pressure else
       //statement above and the else statement has been true for at least the length of the adjustment timeout. any time the function returns to either of the higher or lower pressure cases, the 
       //enable is reset and must be set again by re
+      Serial.println("does it break?");
       break;//exit the while loop
+      
     }
     //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF CHECKING IF WE HAVE BEEN IN THE ACCEPTABLE PRESSURE MARGIN FOR A LONG ENOUGH TIME~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

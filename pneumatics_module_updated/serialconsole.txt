@@ -1,0 +1,103 @@
+Not connected. Select a board and a port to connect automatically.
+New Line
+115200 baud
+13:51:00.355 -> �X��Entering Configuration Mode Successful!
+13:51:01.291 -> Setting Baudrate Successful!
+13:51:13.271 -> Desired lumbar pressure is 289
+13:51:13.271 -> Desired lumbar position is 1
+13:51:13.271 -> Adjusting lumbar now!...
+13:51:13.271 -> pressure too low
+13:51:13.271 -> pressure too low
+13:51:13.271 -> pressure too low
+13:51:13.271 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.271 -> 313
+13:51:13.271 -> pressure too low
+13:51:13.271 -> pressure too low
+13:51:13.271 -> pressure too low
+13:51:13.271 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.345 -> 316
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.345 -> 291
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.345 -> 271
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.345 -> 250
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+
+
+13:51:13.345 -> pressure too low
+13:51:13.345 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.345 -> 273
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> pressure too low
+13:51:13.345 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.345 -> 258
+13:51:13.345 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.369 -> 243
+13:51:13.369 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.369 -> 270
+13:51:13.369 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> pressure too low
+13:51:13.369 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.402 -> 250
+13:51:13.402 -> pressure too low
+13:51:13.402 -> pressure too low
+13:51:13.402 -> pressure too low
+13:51:13.402 -> pressure too low
+13:51:13.402 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:13.402 -> 275
+13:51:13.402 -> pressure too low
+
+
+3:51:23.219 -> pressure too low
+13:51:23.219 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:23.219 -> 254
+13:51:23.219 -> pressure too low
+13:51:23.219 -> pressure too low
+13:51:23.219 -> pressure too low
+13:51:23.219 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:23.219 -> 248
+13:51:23.219 -> pressure too low
+13:51:23.219 -> pressure too low
+13:51:23.219 -> pressure too low
+13:51:23.219 -> pressure too low
+13:51:23.219 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:23.219 -> 273
+13:51:23.219 -> pressure too low
+13:51:23.219 -> pressure too low
+13:51:23.251 -> pressure too low
+13:51:23.251 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:23.251 -> 253
+13:51:23.251 -> pressure too low
+13:51:23.251 -> pressure too low
+13:51:23.251 -> pressure too low
+13:51:23.251 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:23.251 -> 250
+13:51:23.251 -> pressure too low
+13:51:23.251 -> pressure too low
+13:51:23.251 -> pressure too low
+13:51:23.251 -> pressure too low
+13:51:23.251 -> Pressure in margin of limits. Readjustment exit timer started
+13:51:23.251 -> 276
+13:51:23.251 -> pressure too low
+
