@@ -239,13 +239,22 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
   const uint32_t READJUSTMENT_EXIT_TIMER_WAIT_TIME = 1000;
 
   uint32_t lumbarReadjustmentStartTime = millis();//getting an initial system time before entering the while loop below. while loop must break before the timeout otherwise will exit.
-  uint8_t readjustmentTimerStartEnabled = 0;//used to start the exit timer, once the system state is in the 
+  uint8_t readjustmentExitTimerEnabled = 0;//used to start the exit timer, once the system state is in the 
   uint32_t readjustmentExitTimer = 0;//timer that is begun once we are within the acceptable pressure margin. if the pressure moves outside the margin, the timer will have to restart
 
   ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   for (int i = 0; i <22; i++){//increment through all of the pins (except the analog input and CAN receive interrupt pin) to set them to off (don't know what might have been on) (everything is active high)
     digitalWrite(pins[i], LOW);
   } 
+
+  Serial.print("Desired lumbar pressure is ");
+  Serial.println(desiredLumbarPressure);
+
+  Serial.print("Desired lumbar position is ");
+  Serial.println(desiredLumbarPosition);
+
+  Serial.println("Adjusting lumbar now!...");
+
   while(millis()- lumbarReadjustmentStartTime < LUMBAR_ADJUSTMENT_TIMEOUT){//while less time has passed than the timeout. if the timeout is greater, exit the loop
 
     int16_t observedPressure = analogRead(PRES); //get a local pressure value that runs every loop
@@ -254,23 +263,21 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
     switch(desiredLumbarPosition){//firstly, set the correct bladders to be vented using their specific vent and the correct one to be switched on based on the desired position
       case LOWER_LUMBAR:{//if the desired position is 0, the bottom lumbar bladder is switched on, others vented
         digitalWrite(LOW_LUMBAR_BLD, HIGH);
-        //digitalWrite(MID_LUMBAR_BLD, LOW);
-        //digitalWrite(HIGH_LUMBAR_BLD, LOW);
+        
         digitalWrite(MID_LUMBAR_VNT, HIGH);
         digitalWrite(HIGH_LUMBAR_VNT, HIGH);
       }
       break;
       case MIDDLE_LUMBAR:{//if the desired position is 1, the middle lumbar bladder is switched on, others vented
-        //digitalWrite(LOW_LUMBAR_BLD, LOW);
+       
         digitalWrite(MID_LUMBAR_BLD, HIGH);
-        //digitalWrite(HIGH_LUMBAR_BLD, LOW);
+       
         digitalWrite(HIGH_LUMBAR_VNT, HIGH);
         digitalWrite(LOW_LUMBAR_VNT, HIGH);
       }
       break;
       case UPPER_LUMBAR:{//if the desired position is 2, the top lumbar bladder is switched on, others vented
-        //digitalWrite(LOW_LUMBAR_BLD, LOW);
-        //digitalWrite(MID_LUMBAR_BLD, LOW);
+        
         digitalWrite(HIGH_LUMBAR_BLD, HIGH);
         digitalWrite(LOW_LUMBAR_VNT, HIGH);
         digitalWrite(MID_LUMBAR_VNT, HIGH);
@@ -279,16 +286,35 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
     }
     //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF SELECT THE DESIRED BLADDER~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-
     ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~EVALUATING THE LUMBAR BLADDER PRESSURE AND RAISING OR LOWERING IT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     if(millis() - lumbarReadjustmentStartTime > PRESSURE_STABILIZATION_WAIT_TIME){//if the amount of stabilization time desired before acting upon measured lumbar pressure is met
+      
+      //NOTE: since there must be a delay in the bladder write statements above and the pressure stabilization wait time expiring, we will have a good value for observedPressure since that part will have looped
+      //after the digitalWrites were done, but this part had not run yet
       if( desiredLumbarPressure- observedPressure  > ACCEPTABLE_PRESSURE_MARGIN){//pressure too low
        
         analogWrite(COMP, LUMBAR_ADJUST_PWM_FINE);//will add a different if statement potentially for PWM_COARSE adjustment if needed
-        readjustmentTimerStartEnabled = 0;//set enable to 0 so that the timer will restart/start if the else statement it is in becomes true again
-      }
 
+        switch(desiredLumbarPosition){//switch case to write the vent for the chosen lumbar bladder low in case we overshot from the too high pressure condition
+          case LOWER_LUMBAR:{//if the desired position is 0, the bottom lumbar vent is forced to off, if it was on
+            digitalWrite(LOW_LUMBAR_VNT, LOW);
+          }
+          break;
+          case MIDDLE_LUMBAR:{//if the desired position is 1, the middle lumbar bladder is forced to off, if it was on
+            digitalWrite(MID_LUMBAR_VNT, LOW);
+          }
+          break;
+          case UPPER_LUMBAR:{//if the desired position is 2, the top lumbar bladder is forced to off, if it was on
+            digitalWrite(HIGH_LUMBAR_VNT, LOW);
+          }
+          break;
+        }
+      
+        readjustmentExitTimerEnabled = 0;//set enable to 0 so that the timer will restart/start if the else statement it is in becomes true again
+      
+      }
       else if(observedPressure - desiredLumbarPressure > ACCEPTABLE_PRESSURE_MARGIN){//if the lumbar pressure too high
+        digitalWrite(COMP, LOW); //make sure compressor is off
         switch(desiredLumbarPosition){//select the vent we want to open based on the desiredLumbarPosition variable
           case LOWER_LUMBAR:{//if the selected lumbar is the lower one, it is vented
             digitalWrite(LOW_LUMBAR_VNT, HIGH);//vent lower lumbar
@@ -303,26 +329,38 @@ void LumbarAirbagReadjustment(int16_t desiredLumbarPressure, uint8_t desiredLumb
           }
           break;
         }
-        readjustmentTimerStartEnabled = 0;//set enable to 0 so that the timer will restart/start if the else statement it is in becomes true again
+        readjustmentExitTimerEnabled = 0;//set enable to 0 so that the timer will restart/start if the else statement it is in becomes true again
       }
       else{//if the pressure is within the upper and lower margin values, this is true. keep the bladder solenoid open to monitor pressure in it but turn the others off
         //just writing everything that might have turned on above to low, ensuring all are shut off
         digitalWrite(COMP, LOW);
-        digitalWrite(LOW_LUMBAR_VNT, LOW);
-        digitalWrite(MID_LUMBAR_VNT, LOW);
-        digitalWrite(HIGH_LUMBAR_VNT, LOW);
-
+        switch(desiredLumbarPosition){//switch case to write the vent for the chosen lumbar bladder low. can't just write all low because we want to leave the unused
+          //bladder vents open
+          case LOWER_LUMBAR:{//if the desired position is 0, the bottom lumbar vent is forced to off, if it was on
+            digitalWrite(LOW_LUMBAR_VNT, LOW);
+          }
+          break;
+          case MIDDLE_LUMBAR:{//if the desired position is 1, the middle lumbar bladder is forced to off, if it was on
+            digitalWrite(MID_LUMBAR_VNT, LOW);
+          }
+          break;
+          case UPPER_LUMBAR:{//if the desired position is 2, the top lumbar bladder is forced to off, if it was on
+            digitalWrite(HIGH_LUMBAR_VNT, LOW);
+          }
+          break;
+        }
         
-        if(!readjustmentTimerStartEnabled){//if the enable hasn't been set yet, so that the timer doesn't get updated repeatedly
+        if(!readjustmentExitTimerEnabled){//if the enable hasn't been set yet, so that the timer doesn't get updated repeatedly
           readjustmentExitTimer = millis(); //get a value for the readjustment timer
-          readjustmentTimerStartEnabled = 1; //set to 1 so that the timer will not begin again unless one of the other conditional statements become true 
+          readjustmentExitTimerEnabled = 1; //set to 1 so that the timer will not begin again unless one of the other conditional statements become true 
+          Serial.println("Pressure in margin of limits. Readjustment exit timer started");
         }
       }
     }
     ///~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~END OF EVALUATING THE LUMBAR BLADDER PRESSURE AND RAISING OR LOWERING IT~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~CHECKING IF WE HAVE BEEN IN THE ACCEPTABLE PRESSURE MARGIN FOR A LONG ENOUGH TIME~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if(millis()- readjustmentTimerStartEnabled > LUMBAR_ADJUSTMENT_TIMEOUT && readjustmentTimerStartEnabled){//this will only eval true if the enabled has been set by being in the acceptable pressure else
+    if((millis()- readjustmentExitTimer > READJUSTMENT_EXIT_TIMER_WAIT_TIME) && readjustmentExitTimerEnabled){//this will only eval true if the enabled has been set by being in the acceptable pressure else
       //statement above and the else statement has been true for at least the length of the adjustment timeout. any time the function returns to either of the higher or lower pressure cases, the 
       //enable is reset and must be set again by re
       break;//exit the while loop
